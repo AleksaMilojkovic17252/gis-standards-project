@@ -17,7 +17,7 @@
 }
 
 .range {
-  font-size: 0.7rem;
+  font-size: 0.6rem;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;

@@ -3,6 +3,8 @@
 Dodatak „Environmental Data Retrieval” (`edr_plugin` 1.1.0) na QGIS 4 ne radi sa pygeoapi 0.24.0
 bez izmena. Tri male izmene to rešavaju. Sve tri su greške u dodatku, ne u pygeoapi-ju.
 
+Ovo je potrebno samo za deo 4 [QGIS uputstva](qgis-guide.md). Sama aplikacija ne koristi dodatak.
+
 ## Gde se nalazi dodatak
 
 | Sistem | Folder |

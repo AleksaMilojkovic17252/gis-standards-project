@@ -48,7 +48,14 @@ services:
   mobilitydb:
     image: mobilitydb/mobilitydb:17-3.5-1.3
     shm_size: 2g
-    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf"]
+    command:
+      - postgres
+      - -c
+      - config_file=/etc/postgresql/postgresql.conf
+      - -c
+      - shared_buffers=${MOBILITYDB_SHARED_BUFFERS:-8GB}
+      - -c
+      - effective_cache_size=${MOBILITYDB_EFFECTIVE_CACHE_SIZE:-20GB}
     environment:
       POSTGRES_DB: ${MOBILITYDB_DB:-trains}
       POSTGRES_USER: ${MOBILITYDB_USER:-gis}
@@ -75,6 +82,7 @@ services:
         condition: service_healthy
     environment:
       PYGEOAPI_SERVER_URL: http://localhost:${PUBLIC_PORT:-8090}/ogc
+      PYGEOAPI_OPENAPI_GENERATE_FAIL_ON_INVALID_COLLECTION: "false"
       MOBILITYDB_USER: ${MOBILITYDB_USER:-gis}
       MOBILITYDB_PASSWORD: ${MOBILITYDB_PASSWORD}
       MOBILITYDB_DB: ${MOBILITYDB_DB:-trains}

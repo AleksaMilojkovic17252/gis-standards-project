@@ -1,14 +1,26 @@
 # Primeri API zahteva
 
 Zahtevi spremni za kopiranje, za pokrenute servise (`http://localhost:8090`).
-Svi rezultati ispod su provereni nad učitanim podacima (period 2026-11-04 do 2026-11-13 UTC).
+Svi rezultati ispod su provereni na sveže instaliranom sistemu (period 2026-11-04 do 2026-11-13 UTC).
 
-URL-ovi su napisani čitljivo. Pregledači sami kodiraju razmake i navodnike.
-Za curl koristiti `-G` i `--data-urlencode`, kao u primerima.
+**Pre početka:** servisi su pokrenuti i podaci učitani (`scripts/stack.sh up`, pa
+`scripts/data.sh all`, vidi [README](../README.md#brzo-pokretanje-ubuntu)).
+
+| Deo | Standard | Osnovna adresa | Odgovara na pitanje |
+|---|---|---|---|
+| 1 | OGC SensorThings API 1.1 | http://localhost:8090/sta/FROST-Server/v1.1 | Šta je koji senzor izmerio? |
+| 2 | OGC API – Features | http://localhost:8090/ogc | Gde su pruge i stanice? |
+| 3 | OGC API – EDR | http://localhost:8090/ogc | Kakvo je bilo vreme na ovom mestu u ovo vreme? |
+| 4 | OGC API – Moving Features | http://localhost:8090/mf | Gde je bio ovaj voz i kojom brzinom? |
+
+**Kako pokrenuti primere.** U pregledaču zameniti `$STA`, `$OGC` ili `$MF` osnovnom adresom i nalepiti
+URL; pregledač sam kodira razmake i navodnike. U terminalu (bash ili zsh) promenljive postaviti jednom i
+koristiti `curl -G` sa `--data-urlencode`, kao u 1.1:
 
 ```sh
 STA=http://localhost:8090/sta/FROST-Server/v1.1
 OGC=http://localhost:8090/ogc
+MF=http://localhost:8090/mf
 ```
 
 ---
@@ -19,7 +31,11 @@ Model podataka: 17 Thing-ova (stanica), svaki sa 1 Location, 1 FeatureOfInterest
 (6 merenih, temperatura zemljišta merena na 5 stanica / simulirana na 12, simulirana vlažnost i stanje zemljišta).
 2 Sensor-a, 9 ObservedProperty-ja sa definicijama po CF standardnim nazivima, 220.305 Observation-a.
 
-FROST deli rezultate na strane (podrazumevano 100, najviše 10.000). Ostatak se dobija praćenjem `@iot.nextLink`.
+*Thing* je meteorološka stanica, *Datastream* je jedna merena veličina na toj stanici, a *Observation*
+je jedna vrednost u jednom trenutku.
+
+FROST deli rezultate na strane (ovde podešeno na 2.000 po strani, najviše 10.000). Ostatak se dobija
+praćenjem `@iot.nextLink`.
 
 ### 1.1 Filter po svojstvu: stanice duž Arlbergbahn-a (4)
 
@@ -126,6 +142,9 @@ FROST objavljuje na ove teme svaki Observation kreiran preko REST-a; sadržaj po
 kao JSON (`phenomenonTime`, `result`, `parameters`, navigacioni linkovi). Ništa ne treba podešavati po
 temi: dovoljno je pretplatiti se.
 
+Najlakše se vidi u web aplikaciji: uključiti *Uživo (SensorThings MQTT, reprodukcija)* i iz foldera
+projekta pokrenuti ponavljanje opisano ispod.
+
 **Ponavljanje uživo.** Skup podataka je istorijski, pa su podaci „uživo” zapravo ponavljanje:
 `sta-loader/replay_observations_live.py` kopira jedan dan u stvarne Datastream-ove stanica, sa vremenom
 pomerenim posle perioda (podrazumevano: 12. novembar se ponavlja kao 14. novembar, jedan 10-minutni korak
@@ -169,6 +188,8 @@ $OGC/collections/rail-stations/items?name=Wien Hauptbahnhof&f=json
 $OGC/collections/rail-stations/items?bbox=16.3,48.15,16.45,48.25&f=json      # 33 stanice u Beču
 $OGC/collections/stations/items?f=json
 ```
+(`name=Wien Hauptbahnhof` vraća 2 objekta: OpenStreetMap ima dve tačke stanice sa tim imenom.)
+
 Bez `f=json` dobijaju se HTML strane sa mapom.
 
 **Problem sa redosledom osa:** pruge su sačuvane u EPSG:3416, čiji je zvanični redosled osa
@@ -197,13 +218,15 @@ $OGC/collections/inca-grid?f=json
 ### 3.1 Nazivi parametara
 
 - `inca-grid`: `T2M` (°C), `RH2M` (%), `RR` (mm po satu).
-- `stations-edr`: **ID-jevi STA ObservedProperty-ja**, ne nazivi. Menjaju se kada se `sta-loader` ponovo
-  pokrene. Prvo ih proveriti:
-  ```
-  $STA/ObservedProperties?$select=id,name
-  ```
-  Trenutni ID-jevi: 10 temperatura vazduha, 11 relativna vlažnost, 12 vazdušni pritisak, 13 brzina vetra,
-  14 padavine, 15 globalno zračenje, 16 temperatura zemljišta na 10 cm, 17 vlažnost zemljišta, 18 stanje zemljišta.
+- `stations-edr`: **ID-jevi STA ObservedProperty-ja**, ne nazivi.
+  Posle prvog učitavanja podataka to su: 1 temperatura vazduha, 2 relativna vlažnost, 3 vazdušni
+  pritisak, 4 brzina vetra, 5 padavine, 6 globalno zračenje, 7 temperatura zemljišta na 10 cm,
+  8 vlažnost zemljišta, 9 stanje zemljišta.
+
+> **ID-jeve stanica i parametara** dodeljuje FROST. Brojevi u ovom dokumentu važe posle prvog
+> učitavanja podataka. Ako je korak `sta` pokrenut ponovo, ID-jevi su veći; provera je
+> `$STA/ObservedProperties?$select=id,name` i `$STA/Things?$select=id,name`, a može se i
+> [početi od praznog sistema](../README.md#zaustavljanje-i-ponovno-pokretanje).
 
 ### 3.2 Vremenska serija iz mreže u tački (`position`)
 
@@ -226,28 +249,30 @@ $OGC/collections/inca-grid/position?coords=POINT(16.3745 48.2083)
 $OGC/collections/inca-grid/cube?bbox=16.2,48.1,16.5,48.3&datetime=2026-11-12T12:00:00Z&parameter-name=T2M&f=json
 ```
 → `Grid` 31 × 21 ćelija. Cela Austrija za jedan sat (`bbox=9.46,46.45,17.19,49.09`): 774 × 265 ćelija,
-5,3 MB, 0,6 s.
+oko 7 MB, ispod 1 s.
 
 ### 3.4 Serije sa stanica (`locations`)
 
 ```
 $OGC/collections/stations-edr/locations?f=json
-$OGC/collections/stations-edr/locations/18?datetime=2026-11-12T00:00:00Z/2026-11-12T06:00:00Z&parameter-name=10,14&f=json
+$OGC/collections/stations-edr/locations/1?datetime=2026-11-12T00:00:00Z/2026-11-12T06:00:00Z&parameter-name=1,5&f=json
 ```
-ID-jevi lokacija su STA Thing ID-jevi (18 = Innsbruck Universität posle trenutnog učitavanja). Spisak
+ID-jevi lokacija su STA Thing ID-jevi (1 = Innsbruck Universität, 4 = Bregenz). Spisak
 sadrži svaku stanicu 9 puta (jednom po Datastream-u) i bez naziva.
 
 ### 3.5 Vreme oko pruge (`area`), glavni primer
 
-Web aplikacija pravi bafer od 10 km oko pruge i pojednostavljuje ga pre slanja. Isti poligon u SQL-u:
-```sql
-SELECT ST_AsText(ST_Transform(ST_Simplify(ST_Buffer(geom, 10000, 'quad_segs=4'), 1000), 4326), 4)
-FROM rail.lines WHERE line_id = 'westbahn';      -- 63 temena, 998 karaktera
-```
+Web aplikacija pravi bafer od 10 km oko pruge i pojednostavljuje ga pre slanja. Isto se može uraditi u
+bazi. Pokrenuti iz foldera projekta; komanda smešta poligon (63 temena, 998 karaktera) u promenljivu
+`WKT` i šalje upit:
 ```sh
+WKT=$(docker compose exec -T mobilitydb psql -U gis -d trains -Atc \
+  "SELECT ST_AsText(ST_Transform(ST_Simplify(ST_Buffer(geom, 10000, 'quad_segs=4'), 1000), 4326), 4)
+   FROM rail.lines WHERE line_id = 'westbahn'")
+
 curl -G "$OGC/collections/stations-edr/area" --data-urlencode "coords=$WKT" \
      --data-urlencode "datetime=2026-11-12T00:00:00Z/2026-11-12T23:59:59Z" \
-     --data-urlencode "parameter-name=10,14" --data-urlencode "f=json"
+     --data-urlencode "parameter-name=1,5" --data-urlencode "f=json"
 ```
 → `CoverageCollection` sa 12 coverage-a: 6 stanica unutar Westbahn koridora (Wien Innere Stadt,
 Wien Mariabrunn, Amstetten, Linz Stadt, Vöcklabruck, Salzburg Freisaal) × 2 parametra, po 144 vrednosti.
@@ -258,7 +283,7 @@ Nepojednostavljeni bafer (5.448 temena, 86k karaktera) vraća **HTTP 414 URI Too
 ### 3.6 Stanice u pravougaoniku (`cube`)
 
 ```
-$OGC/collections/stations-edr/cube?bbox=16.0,48.0,16.6,48.4&datetime=2026-11-12T00:00:00Z/2026-11-12T06:00:00Z&parameter-name=10&f=json
+$OGC/collections/stations-edr/cube?bbox=16.0,48.0,16.6,48.4&datetime=2026-11-12T00:00:00Z/2026-11-12T06:00:00Z&parameter-name=1&f=json
 ```
 
 ### 3.7 Otkrivena ograničenja provajdera (pygeoapi 0.24.0)
@@ -275,10 +300,6 @@ $OGC/collections/stations-edr/cube?bbox=16.0,48.0,16.6,48.4&datetime=2026-11-12T
 | Vremena u CoverageJSON-u | `2026-11-12T12:00:00.000000000` (nanosekunde, bez `Z`) | Klijent ih parsira tolerantno |
 
 ## 4. OGC API – Moving Features (FastAPI nad MobilityDB)
-
-```sh
-MF=http://localhost:8090/mf
-```
 
 Delimična implementacija Part 1 (samo čitanje), baza `trains` (10×, 1.280 simuliranih vožnji, 4–13. novembar).
 Interaktivna dokumentacija (Swagger UI): `$MF/docs`.

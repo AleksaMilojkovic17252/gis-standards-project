@@ -1,5 +1,8 @@
 # Verzije komponenti
 
+**Pozadinske informacije: za pokretanje aplikacije ovde ne treba ništa raditi.** Image-i i paketi su
+već fiksirani u `docker-compose.yml`, `Dockerfile` fajlovima i `requirements.txt` fajlovima.
+
 Provereno 2026-11-15.
 
 ## Docker image-i i paketi
@@ -9,11 +12,11 @@ Provereno 2026-11-15.
 | FROST-Server | `fraunhoferiosb/frost-server:2.8.2` | Poslednje izdanje (2026-10-25). Izbegavati `latest` (pokazuje na 2.9.0-SNAPSHOT). |
 | FROST baza | `postgis/postgis:17-3.5` | |
 | MobilityDB | `mobilitydb/mobilitydb:17-3.5-1.3` | U image-u: PostgreSQL 17.5, PostGIS 3.5.2, **MobilityDB 1.3.0**, GEOS 3.9.0, PROJ 7.2.1. |
-| pymeos | `pymeos==1.3.0` (+ `pymeos-cffi>=1.3.0,<2`) | Odgovara MobilityDB 1.3. Zahteva Python ≥ 3.10. |
+| pymeos | ne koristi se | Trajektorije pravi sam MobilityDB, u SQL-u. |
 | pygeoapi | `geopython/pygeoapi:0.24.0` | Poslednje izdanje (2026-07-28). |
 | nginx | `nginx:1.30.6-alpine` | |
 | osm2pgsql | `iboates/osm2pgsql:2.3.1` | Image zajednice (projekat osm2pgsql ga ne objavljuje). Libosmium 2.23.1, PROJ 9.8.1, LuaJIT 2.1. |
-| train-simulator | `python:3.12.16-slim` + `shapely==2.2.0`, `networkx==3.7`, `psycopg[binary]==3.3.9`, `pymeos==1.3.0` | |
+| train-simulator | `python:3.12.16-slim` + `shapely==2.2.0`, `networkx==3.7`, `psycopg[binary]==3.3.9` | numpy dolazi uz shapely. |
 | mf-api | `python:3.12.16-slim` + `fastapi==0.163.1`, `uvicorn==0.54.0`, `psycopg[binary]==3.3.9` | Sopstveni FastAPI servis. |
 | web | `node:22.23.5-alpine`, React 19.3.1, Vite 8.3.8, react-leaflet 5.0.0, Leaflet 1.9.4, TypeScript 5.9.3 | |
 | OSM izvod | Geofabrik `austria-261114.osm.pbf` (2026-11-14) | Preuzima se ručno. |

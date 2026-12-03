@@ -22,6 +22,8 @@ switch $argv[1]
             echo "Created .env from .env.example (change the passwords if you like)."
         end
 
+        mkdir -p data/processed
+
         docker compose up -d --build --wait --wait-timeout 300
         set -l rc $status
         echo

@@ -1,10 +1,16 @@
-import { useQueries } from "@tanstack/react-query";
+import { keepPreviousData, useQueries } from "@tanstack/react-query";
+import { useMemo } from "react";
 import { CircleMarker, Popup, Tooltip } from "react-leaflet";
-import { fetchSeries, latestValue, type SnapshotStation } from "../api/sta";
+import {
+  fetchSeries,
+  latestValue,
+  type SnapshotStation,
+  type StationLocation,
+} from "../api/sta";
 import Sparkline from "../components/Sparkline";
 import { propertyName, resultText } from "../i18n";
 import { cssColorFor, SCALES, type ScaleKey } from "../lib/colors";
-import { useSnapshot } from "../state/queries";
+import { useSnapshot, useStationLocations } from "../state/queries";
 import { formatUtc, useTime } from "../state/time";
 import styles from "./StationsLayer.module.css";
 
@@ -34,6 +40,7 @@ function StationDetails({
       queryKey: ["series", datastream["@iot.id"], Math.floor(time / 600_000)],
       queryFn: () => fetchSeries(datastream["@iot.id"], from, time),
       staleTime: Infinity,
+      placeholderData: keepPreviousData,
     })),
   });
   return (
@@ -65,7 +72,7 @@ function StationDetails({
                     datastream.unitOfMeasurement.symbol,
                   )}
                 </td>
-                <td>
+                <td className={styles.chart}>
                   {numeric.length > 1 && (
                     <Sparkline
                       times={numeric.map((observation) =>
@@ -74,7 +81,7 @@ function StationDetails({
                       values={numeric.map(
                         (observation) => observation.result as number,
                       )}
-                      width={90}
+                      width={70}
                       height={20}
                       unit={datastream.unitOfMeasurement.symbol}
                     />
@@ -89,6 +96,55 @@ function StationDetails({
   );
 }
 
+function StationMarker({
+  location,
+  station,
+  colorBy,
+  time,
+}: {
+  location: StationLocation;
+  station: SnapshotStation | undefined;
+  colorBy: ScaleKey;
+  time: number;
+}) {
+  const { lat, lon } = location;
+  const center = useMemo<[number, number]>(() => [lat, lon], [lat, lon]);
+  const scale = SCALES[colorBy];
+  const value = station
+    ? latestValue(station, propertyNames[colorBy])?.result
+    : undefined;
+  const fill =
+    typeof value === "number" ? cssColorFor(scale, value) : "#b9b8b2";
+  const pathOptions = useMemo(
+    () => ({
+      color: "#ffffff",
+      weight: 2,
+      fillColor: fill,
+      fillOpacity: 1,
+    }),
+    [fill],
+  );
+  return (
+    <CircleMarker center={center} radius={8} pathOptions={pathOptions}>
+      <Tooltip>
+        {location.name}: {formatResult(value, scale.unit)}
+      </Tooltip>
+      <Popup minWidth={380}>
+        {station ? (
+          <StationDetails station={station} time={time} />
+        ) : (
+          <div className={styles.popup}>
+            <div className={styles.title}>{location.name}</div>
+            <div className={styles.meta}>
+              nema podataka u {formatUtc(time)}
+            </div>
+          </div>
+        )}
+      </Popup>
+    </CircleMarker>
+  );
+}
+
 export default function StationsLayer({
   colorBy,
   live,
@@ -98,36 +154,23 @@ export default function StationsLayer({
 }) {
   const { time: sliderTime } = useTime();
   const time = live?.time ?? sliderTime;
+  const { data: locations = [] } = useStationLocations();
   const { data: stations = [] } = useSnapshot(time, live !== undefined);
-  const scale = SCALES[colorBy];
+  const stationsById = useMemo(
+    () => new Map(stations.map((station) => [station["@iot.id"], station])),
+    [stations],
+  );
   return (
     <>
-      {stations.map((station) => {
-        const [lon, lat] = station.Locations[0].location.coordinates;
-        const value = latestValue(station, propertyNames[colorBy])?.result;
-        const fill =
-          typeof value === "number" ? cssColorFor(scale, value) : "#b9b8b2";
-        return (
-          <CircleMarker
-            key={station["@iot.id"]}
-            center={[lat, lon]}
-            radius={8}
-            pathOptions={{
-              color: "#ffffff",
-              weight: 2,
-              fillColor: fill,
-              fillOpacity: 1,
-            }}
-          >
-            <Tooltip>
-              {station.name}: {formatResult(value, scale.unit)}
-            </Tooltip>
-            <Popup maxWidth={380}>
-              <StationDetails station={station} time={time} />
-            </Popup>
-          </CircleMarker>
-        );
-      })}
+      {locations.map((location) => (
+        <StationMarker
+          key={location.id}
+          location={location}
+          station={stationsById.get(location.id)}
+          colorBy={colorBy}
+          time={time}
+        />
+      ))}
     </>
   );
 }

@@ -11,6 +11,7 @@ export default function CorridorLayer({ ring }: { ring?: number[][] }) {
         weight: 1.5,
         dashArray: "4 4",
         fillOpacity: 0.08,
+         interactive: false,
       }}
     />
   );

@@ -1,16 +1,27 @@
-# QGIS uputstvo (provera interoperabilnosti)
+# QGIS uputstvo (opciono)
 
-Kako standardni desktop GIS čita iste podatke koje koristi web aplikacija. Testirano sa **QGIS 4.x**.
-Servisi moraju biti pokrenuti (`scripts/stack.fish up`), a podaci učitani (`scripts/data.fish all`).
+Kako standardni desktop GIS čita iste podatke koje koristi web aplikacija. QGIS **nije potreban za rad
+aplikacije**.
 
-Nazivi menija odgovaraju QGIS 3.x/4.x i mogu se malo razlikovati između verzija; Data Source Manager (**Ctrl+L**) ima karticu za svaki izvor koji se ovde koristi.
+**Pre početka**
+
+- Servisi su pokrenuti i podaci učitani (`scripts/stack.sh up`, pa `scripts/data.sh all`, vidi
+  [README](../README.md#brzo-pokretanje-ubuntu)).
+- Testirano sa **QGIS 4.2.3**. Za SensorThings treba QGIS 3.36 ili noviji, a za EDR dodatak (deo 4)
+  QGIS 4. QGIS iz Ubuntu-ovog repozitorijuma može biti stariji; aktuelni paketi su opisani u
+  [uputstvu za instalaciju QGIS-a](https://qgis.org/resources/installation-guide/).
+- Data Source Manager (**Ctrl+L**) ima karticu za svaki izvor koji se ovde koristi. Nazivi menija mogu
+  se malo razlikovati između verzija.
+- Projekat `testing_standards.qgz` u folderu projekta sadrži slojeve iz ovog testa. Očekuje
+  podrazumevane portove (8090, 25432) i prijavu (`gis` / `changeme`). EDR slojevi su bili privremeni
+  fajlovi, pa QGIS javlja da nisu dostupni; mogu se ukloniti.
 
 | Deo | Standard / izvor | Podrška u QGIS-u |
 |---|---|---|
 | 1 | OGC API – Features (pygeoapi) | ugrađena |
 | 2 | OGC SensorThings API (FROST) | ugrađena od verzije 3.36 |
 | 3 | PostGIS / MobilityDB (vozovi) + Temporal Controller | ugrađena (PostGIS); MobilityDB tipove ne prepoznaje → pogledi (views) |
-| 4 | OGC API – EDR (pygeoapi) | **nije u jezgru**; dodatak (plugin) treće strane |
+| 4 | OGC API – EDR (pygeoapi) | **nije u jezgru**; dodatak (plugin) treće strane kome trebaju tri male ispravke |
 
 ---
 
@@ -19,16 +30,17 @@ Nazivi menija odgovaraju QGIS 3.x/4.x i mogu se malo razlikovati između verzija
 1. **Ctrl+L** → kartica **WFS / OGC API – Features** → **New**.
 2. Name: `sandbox pygeoapi`, URL: `http://localhost:8090/ogc`. Version: ostaviti *Maximum* ili izabrati
    *OGC API – Features*. **OK**.
-3. **Connect**. Pojavljuju se tri kolekcije: `rail-lines`, `rail-stations`, `stations`.
+3. **Connect**. Prikazuje se pet kolekcija; koriste se `rail-lines`, `rail-stations` i `stations` (druge dve
+   su za EDR, deo 4).
 4. Izabrati `rail-lines` i `stations` → **Add**.
 
 ![Features kolekcije u Data Source Manager-u](img/qgis-01-features-connect.png)
 ![Pruge i meteorološke stanice na mapi](img/qgis-02-features-map.png)
 
-Šta proveriti i zabeležiti:
+Šta očekivati:
 - Pruge se prikazuju na pravom mestu (bez zamene redosleda osa; pygeoapi kroz poglede vraća CRS84).
 - `stations` dolazi iz FROST-a preko pygeoapi-ja: istih 17 stanica kao u delu 2.
-- Straničenje: `rail-stations` ima 1.521 objekat; QGIS treba da prati `next` linkove (podrazumevana
+- Straničenje: `rail-stations` ima 1.521 objekat; QGIS sam prati `next` linkove (podrazumevana
   veličina strane u pygeoapi-ju je 100).
 
 ## 2. Meteorološke stanice preko SensorThings API
@@ -50,24 +62,24 @@ Nazivi menija odgovaraju QGIS 3.x/4.x i mogu se malo razlikovati između verzija
 ![Dijalog za SensorThings vezu](img/qgis-03-sta-connect.png)
 ![SensorThings veza sa Locations i proširenjima Thing → Datastream → Observation](img/qgis-04-sta-table.png)
 
-Šta proveriti i zabeležiti:
-- Da li dugmad za osvežavanje prikazuju tipove entiteta (Things, Locations, Datastreams, Observations, …)?
-- Kako QGIS prikazuje proširene Things → Datastreams → Observations u tabeli atributa
-  (jedan red po merenju, ugnežđena polja, JSON)?
-- Da li polje za filter prihvata STA sintaksu (`name eq 'Bregenz'`) ili QGIS izraz?
-- Da li postoji rad sa vremenom (Temporal Controller nad Observations)?
+Šta očekivati:
+- Dugmad za osvežavanje popunjavaju spiskove tipova entiteta (Things, Locations, Datastreams,
+  Observations, …).
+- Sa proširenjima tabela atributa spaja svaku stanicu sa njenim Datastream-ovima i poslednjim
+  vrednostima.
 
 ## 3. Vozovi iz PostGIS / MobilityDB, animirani pomoću Temporal Controller-a
 
 1. **Ctrl+L** → kartica **PostgreSQL** → **New**.
    - Name: `sandbox trains`, Host: `localhost`, Port: `25432`, Database: `trains`
-   - Autentifikacija: korisnik i lozinka iz `.env` (`MOBILITYDB_USER`, `MOBILITYDB_PASSWORD`).
+   - Autentifikacija: korisnik i lozinka iz `.env` (`MOBILITYDB_USER`, `MOBILITYDB_PASSWORD`; podrazumevano
+     `gis` / `changeme`).
    - Čekirati *Also list tables with no geometry* (nije obavezno, ali prikazuje MobilityDB tabele).
 2. **Connect** i dodati:
    - `rail.lines`
    - `mdb.trips_paths` (pogled: putanja svake simulirane vožnje kao LineString, iz pojednostavljenih vožnji)
    - `postgis_points.positions_one_hour` (pogled: GPS tačke 12. novembra, 10:00–11:00 UTC, ~70.000 tačaka)
-3. Zabeležiti šta QGIS radi sa samom tabelom `mdb.trips`: kolona `trip` je MobilityDB tip `tgeompoint`,
+3. Samu tabelu `mdb.trips` QGIS ne ume da prikaže: kolona `trip` je MobilityDB tip `tgeompoint`,
    koji QGIS ne poznaje (prikazuje se bez geometrije ili kao nepoznat tip).
 4. **Prvo kopirati u lokalni fajl:** desni klik na `positions_one_hour` → **Export → Save Features As…** →
    GeoPackage, dodati ga na mapu i ukloniti PostGIS sloj. U suprotnom QGIS ponovo šalje upit PostGIS-u
@@ -92,18 +104,21 @@ Nazivi menija odgovaraju QGIS 3.x/4.x i mogu se malo razlikovati između verzija
 ![Putanje vožnji i tačke za jedan sat, označene po vožnji, korak od 1 sekunde](img/qgis-06-trains-paths.png)
 ![Temporal Controller pušta animaciju vozova, korak od 10 sekundi](img/qgis-07-temporal-controller.png)
 
-Šta proveriti i zabeležiti:
-- Temporal Controller nad celom tabelom `postgis_points.positions` (11,2 M redova) bi trebalo da bude
-  veoma spor; pogled za jedan sat ga čini upotrebljivim. Probati jednom i celu tabelu i zabeležiti ponašanje.
+Šta očekivati:
+- Temporal Controller radi i nad celom tabelom `postgis_points.positions` (11,2 M redova), ali je svaki
+  kadar novi upit nad bazom, pa je pogled za jedan sat mnogo udobniji. Kada je vremenska navigacija
+  isključena, QGIS iscrtava svih 11,2 M tačaka.
 - QGIS ne može direktno da animira MobilityDB trajektoriju; pogledi su zaobilazno rešenje. (Postoji
-  dodatak treće strane za MobilityDB — „MOVE” — koji ovde nije testiran.)
-- Vremenska zona: vremena su u UTC-u (`timestamptz`); proveriti da li ih QGIS prikazuje kao UTC.
+  dodatak treće strane za MobilityDB, „MOVE”, koji ovde nije testiran.)
+- Vremena su u UTC-u.
 
 ## 4. EDR: stanice i INCA mreža
 
-Jezgro QGIS-a **nema EDR klijent i ne može da otvori CoverageJSON**. Dodatak treće strane
-**„Environmental Data Retrieval”** (`edr_plugin`, verzija 1.1.0, QGIS 3.99–4.99) testira se najviše
-jedan sat. Dodatak bez izmena ne radi; ispravke su opisane u [`qgis-edr-plugin-fixes.md`](qgis-edr-plugin-fixes.md).
+Jezgro QGIS-a **nema EDR klijent i ne može da otvori CoverageJSON**. Ovaj deo koristi dodatak treće
+strane **„Environmental Data Retrieval”** (`edr_plugin`, verzija 1.1.0, QGIS 3.99–4.99).
+
+> **Dodatak sa ovim serverom ne radi bez izmena.** Posle instalacije (korak 1) primeniti tri male
+> ispravke iz [`qgis-edr-plugin-fixes.md`](qgis-edr-plugin-fixes.md) i restartovati QGIS.
 
 1. **Plugins → Manage and Install Plugins** → pretražiti *Environmental Data Retrieval* → **Install**.
 2. Otvoriti dodatak (traka sa alatkama ili meni **Plugins**). U **EDR Server connection** upisati
@@ -113,8 +128,10 @@ jedan sat. Dodatak bez izmena ne radi; ispravke su opisane u [`qgis-edr-plugin-f
    Features kolekcije. Samo dve su EDR:
    - **INCA gridded weather (EDR)** (`inca-grid`): tipovi upita `position`, `cube`; parametri `T2M`, `RH2M`, `RR`
    - **Weather stations (EDR)** (`stations-edr`): tipovi upita `items`, `locations`, `cube`, `area`;
-     parametri su STA ObservedProperty ID-jevi (`10` temperatura vazduha, `14` padavine; spisak na
-     `http://localhost:8090/sta/FROST-Server/v1.1/ObservedProperties?$select=id,name`)
+     parametri su STA ObservedProperty ID-jevi (`1` temperatura vazduha, `5` padavine posle prvog
+     učitavanja; spisak na
+     `http://localhost:8090/sta/FROST-Server/v1.1/ObservedProperties?$select=id,name`). Dodatak ih
+     prikazuje po nazivu.
 
    *Weather stations*, *Rail lines* i *Railway stations* su Features kolekcije i za njih je *Data query*
    prazan. *Instance* ostaje prazno za obe EDR kolekcije (instance nisu podešene).
@@ -123,9 +140,9 @@ jedan sat. Dodatak bez izmena ne radi; ispravke su opisane u [`qgis-edr-plugin-f
    - **Set spatial extent**: kliknuti i nacrtati na mapi (tačku za `position`, pravougaonik za `cube`,
      poligon za `area`). Sivo polje tada prikazuje geometriju.
    - **Output CRS** / **Output format**: izabrati CRS84 i CoverageJSON ako su ponuđeni. Ako padajuće
-     liste ostanu prazne, to je nalaz: pygeoapi ne dodaje `output_formats` ni `crs_details` u
-     `data_queries` u metapodacima kolekcije. Zabeležiti da li *Run query* i dalje radi.
-   - **Parameters**: označiti jedan (`T2M` ili `14`).
+     liste ostanu prazne (pygeoapi ne dodaje `output_formats` ni `crs_details` u `data_queries` u
+     metapodacima kolekcije), *Run query* i dalje radi.
+   - **Parameters**: označiti jedan (temperaturu vazduha ili padavine).
    - **Temporal extent**: podrazumevano je *sada*. Postaviti **From** 2026-11-12 00:00 i **To**
      2026-11-12 23:00 (UTC; podaci pokrivaju period od 2026-11-04 do 2026-11-13). Koristiti pravi
      interval, jer jedan trenutak u pygeoapi 0.24.0 vraća 204.
@@ -134,43 +151,28 @@ jedan sat. Dodatak bez izmena ne radi; ispravke su opisane u [`qgis-edr-plugin-f
    - **Run query** (samo učitava sloj) ili **Run and Save query** (čuva i upit za kasnije).
 5. **inca-grid**: *position* u tački u Beču (oko 16.37, 48.21), zatim *cube* sa malim pravougaonikom
    oko Beča (oko 16.2–16.5 E, 48.1–48.3 N), oba sa `T2M`.
-6. **stations-edr**: *locations* (izabrati stanicu ako ih dodatak prikazuje) sa `14`, zatim *area* sa
-   poligonom oko dela pruge.
+6. **stations-edr**: *locations* (izabrati stanicu ako ih dodatak prikazuje) sa padavinama, zatim *area*
+   sa poligonom oko dela pruge.
 
 ![EDR dodatak sa sandbox serverom](img/qgis-08-edr-plugin.png)
 ![INCA kocka kod Beča u QGIS-u: jedan raster po satu, Temporal Controller u 15:00 UTC](img/qgis-09-edr-cube.png)
-![Greška EDR dodatka pre ispravke 1 (oznaka parametra kao jezički objekat)](img/qgis-10-edr-error.png)
 
-Šta proveriti i zabeležiti:
-- Koje tipove upita dodatak nudi i koji od naših rade (`position`, `cube`, `locations`, `area`).
-- Kako prikazuje CoverageJSON: rasterski sloj, sloj tačaka, tabela, grafikon?
-- Da li su ID-jevi parametara („10”, „14”) razumljivi u dodatku.
-- **Nalaz:** pygeoapi 0.24.0 upisuje `parameter_names.*.observedProperty.label` kao jezički objekat
-  (`{"en": "Air temperature 2 m above ground"}`, po CoverageJSON stilu). `edr_plugin` 1.1.0 ga direktno
-  prosleđuje Qt padajućoj listi, koja očekuje string, pa se dijalog zaustavlja sa *Populating data query
-  attributes failed*. Ovo važi i za `inca-grid` i za `stations-edr`.
-  Sopstveni CoverageJSON čitač dodatka podržava jezičke objekte (`coveragejson/utils.py`), samo dijalog
-  ne. **Zaobilazno rešenje korišćeno u ostatku testa:** lokalna ispravka od dve linije u
-  `edr_plugin/gui/__init__.py` (posle `observed_property["label"]`): ako je oznaka rečnik, uzima se
-  vrednost `en`. Originalni fajl je sačuvan kao `__init__.py.orig`.
-- **Nalaz (2. greška u dodatku):** učitavanje rezultata `position` (vremenska serija u tački) ne uspeva
-  sa *type object 'Type' has no attribute 'DateTime'*. Samo preuzimanje radi (`.covjson` fajl se čuva).
-  U `edr_plugin/coveragejson/coverage.py`, linija 334, dodatak koristi `QMetaType.Type.DateTime`, koji ne
-  postoji (Qt naziv je `QMetaType.Type.QDateTime`). Ovo je greška pri prelasku dodatka na QGIS 4 / Qt 6 i
-  nema veze sa pygeoapi-jem. Ispravljeno lokalno (original sačuvan kao `coverage.py.orig`). Testirano sa
-  QGIS 4.2.3.
-- **Nalaz (3. greška u dodatku):** `stations-edr` *locations* vraća `CoverageCollection` kod koje se CRS
-  (`referencing`) nalazi u `domain` svakog coverage-a, a ne na nivou kolekcije. CoverageJSON dozvoljava
-  oba načina, ali dodatak proverava samo kolekciju i zaustavlja se sa *Missing `referencing` element in
-  coverage collection*. Ispravljeno lokalno u `edr_plugin/coveragejson/coverage_json_reader.py` (koristi
-  se domain prvog coverage-a; original sačuvan kao `coverage_json_reader.py.orig`). INCA odgovori su
-  pojedinačni `Coverage` objekti i nisu pogođeni.
-- Uticaj poznatih ograničenja pygeoapi provajdera (datetime kao jedan trenutak, mreža bez NaN vrednosti,
-  bez trajektorija).
+### Otkrivene greške dodatka
+
+Detalji i ispravke su u [`qgis-edr-plugin-fixes.md`](qgis-edr-plugin-fixes.md).
+
+1. Izbor EDR kolekcije ne uspeva (*Populating data query attributes failed*): pygeoapi šalje oznake
+   parametara kao jezičke objekte (`{"en": "…"}`), što CoverageJSON dozvoljava, a dijalog očekuje tekst.
+2. Učitavanje vremenske serije ne uspeva (*type object 'Type' has no attribute 'DateTime'*): greška
+   dodatka pri prelasku na Qt 6.
+3. Rezultati za `stations-edr` se ne učitavaju (*Missing `referencing` element in coverage collection*):
+   dodatak gleda samo kolekciju, a pygeoapi stavlja `referencing` u svaki coverage.
+
+![Greška EDR dodatka pre ispravke 1 (oznaka parametra kao jezički objekat)](img/qgis-10-edr-error.png)
 
 ---
 
-## Rezultati
+## Rezultati testa
 
 | Deo | Radi? | Napomene |
 |---|---|---|
@@ -189,4 +191,5 @@ jedan sat. Dodatak bez izmena ne radi; ispravke su opisane u [`qgis-edr-plugin-f
 | 4 EDR dodatak: stations-edr locations | da, posle ispravke 3 | Nije uspevalo sa *Missing `referencing` element in coverage collection*: pygeoapi stavlja `referencing` u domain svakog coverage-a, a dodatak proverava samo kolekciju. Posle toga se učitava kao sloj tačaka, jedna tačka po 10-minutnom koraku. Lista lokacija prikazuje samo FROST ID-jeve, bez naziva stanica, a svaka stanica se pojavljuje 9 puta (jednom po Datastream-u, 153 stavke za 17 stanica). |
 | 4 EDR dodatak: stations-edr area | da, posle ispravke 3 | Poligon nacrtan na mapi; po jedna tačka za svaku stanicu unutar njega, svaka sa svojom vremenskom serijom. |
 
-Korišćena verzija QGIS-a: 4.2.3 (Belém do Pará), `edr_plugin` 1.1.0 · Datum: 2026-11-16
+Korišćena verzija QGIS-a: 4.2.3 (Belém do Pará), `edr_plugin` 1.1.0 · Datum: 2026-11-16 (ID-jevi u tabeli
+su iz te instalacije)
